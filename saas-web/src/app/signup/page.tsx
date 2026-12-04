@@ -13,13 +13,31 @@ export default function SignupPage() {
   const [name, setName] = useState("");
   const [orgName, setOrgName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [plan, setPlan] = useState<SaaSUser["plan"]>("pro");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !name.trim() || !orgName.trim()) return;
-    signup(name.trim(), email.trim(), orgName.trim(), plan);
-    router.push("/dashboard");
+    if (!email.trim() || !name.trim() || !orgName.trim() || password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      await signup(name.trim(), email.trim(), password, orgName.trim(), plan);
+      router.push("/dashboard");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to create account. Is FastAPI running on port 8000?"
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -40,9 +58,15 @@ export default function SignupPage() {
           Provision your multi-tenant SRE control plane.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        {error && (
+          <div className="mt-4 rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-300 mb-1">
               Full Name
             </label>
             <input
@@ -56,7 +80,7 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-300 mb-1">
               Organization
             </label>
             <input
@@ -70,7 +94,7 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-300 mb-1">
               Work Email
             </label>
             <input
@@ -84,7 +108,22 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-300 mb-1">
+              Password (min 6 chars)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+              placeholder="••••••••"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300 mb-1">
               Plan
             </label>
             <select
@@ -100,9 +139,10 @@ export default function SignupPage() {
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-white transition"
+            disabled={submitting}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-white disabled:opacity-50 transition"
           >
-            Create Workspace
+            {submitting ? "Creating workspace..." : "Create Workspace"}
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </form>

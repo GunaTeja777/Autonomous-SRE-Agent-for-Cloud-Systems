@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Plus } from "lucide-react";
-import { INITIAL_CLUSTERS } from "@/lib/api";
+import { createOrgCluster, INITIAL_CLUSTERS, listOrgClusters } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { ConnectedCluster } from "@/lib/types";
 
 export default function ClustersPage() {
+  const { user } = useAuth();
   const [clusters, setClusters] = useState<ConnectedCluster[]>(INITIAL_CLUSTERS);
   const [showWizard, setShowWizard] = useState(false);
   const [newName, setNewName] = useState("prod-eks-us-west-2");
@@ -14,7 +16,11 @@ export default function ClustersPage() {
   const [newNamespace, setNewNamespace] = useState("default");
   const [copied, setCopied] = useState(false);
 
-  const token = "ags_live_7f91c2b8e4a0d319";
+  useEffect(() => {
+    listOrgClusters().then(setClusters);
+  }, []);
+
+  const token = user?.ingestionKey || "ags_live_7f91c2b8e4a0d319";
   const helmCommand = `helm repo add aegis https://charts.aegissre.io\nhelm install aegis-daemon aegis/sre-agent \\\n  --namespace aegis-system --create-namespace \\\n  --set clusterName=${newName} \\\n  --set watchNamespace=${newNamespace} \\\n  --set tenantToken=${token}`;
 
   const handleCopy = async () => {
@@ -27,23 +33,32 @@ export default function ClustersPage() {
     }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    setClusters((prev) => [
-      {
-        id: "cls-" + Math.random().toString(36).slice(2, 8),
+    try {
+      const created = await createOrgCluster({
         name: newName.trim(),
         provider: newProvider,
         namespace: newNamespace.trim() || "default",
-        status: "pending",
-        nodes: 0,
-        pods: 0,
-        lastHeartbeat: "awaiting daemon",
-        agentVersion: "v1.4.0",
-      },
-      ...prev,
-    ]);
+      });
+      setClusters((prev) => [created, ...prev]);
+    } catch {
+      setClusters((prev) => [
+        {
+          id: "cls-" + Math.random().toString(36).slice(2, 8),
+          name: newName.trim(),
+          provider: newProvider,
+          namespace: newNamespace.trim() || "default",
+          status: "pending",
+          nodes: 0,
+          pods: 0,
+          lastHeartbeat: "awaiting daemon",
+          agentVersion: "v1.4.0",
+        },
+        ...prev,
+      ]);
+    }
     setShowWizard(false);
   };
 

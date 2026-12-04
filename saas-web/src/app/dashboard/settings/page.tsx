@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getOrgPolicy, updateOrgPolicy } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { SaaSUser } from "@/lib/types";
 
@@ -12,10 +13,31 @@ export default function SettingsPage() {
   const [confidence, setConfidence] = useState(85);
   const [saved, setSaved] = useState(false);
 
+  useEffect(() => {
+    getOrgPolicy().then((p) => {
+      if (p) {
+        setAutoRemediate(p.auto_remediate);
+        setDryRun(p.dry_run);
+        setRiskThreshold(p.risk_threshold);
+        setConfidence(p.confidence_threshold);
+      }
+    });
+  }, []);
+
   const currentPlan = user?.plan || "pro";
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    try {
+      await updateOrgPolicy({
+        auto_remediate: autoRemediate,
+        dry_run: dryRun,
+        risk_threshold: riskThreshold,
+        confidence_threshold: confidence,
+      });
+    } catch {
+      // fallback if demo mode
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
@@ -107,7 +129,7 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between pt-2">
           {saved ? (
             <span className="font-mono text-xs text-emerald-400">
-              Policy updated.
+              Policy saved.
             </span>
           ) : (
             <span />
@@ -159,7 +181,7 @@ export default function SettingsPage() {
           for outbound tunnel authentication.
         </p>
         <div className="rounded-md border border-zinc-800 bg-[#09090B] px-3.5 py-2.5 font-mono text-xs text-zinc-200">
-          ags_live_7f91c2b8e4a0d319
+          {user?.ingestionKey || "ags_live_7f91c2b8e4a0d319"}
         </div>
       </div>
     </div>

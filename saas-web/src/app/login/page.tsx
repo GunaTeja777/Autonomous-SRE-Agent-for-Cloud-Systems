@@ -8,15 +8,27 @@ import { useAuth } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
-  const [email, setEmail] = useState("sre@acmecorp.io");
-  const [password, setPassword] = useState("demo-password");
+  const { login, loginDemo } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    login(email.trim());
-    router.push("/dashboard");
+    if (!email.trim() || !password) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      await login(email.trim(), password);
+      router.push("/dashboard");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to sign in. Check credentials."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -36,6 +48,12 @@ export default function LoginPage() {
         <p className="mt-1 text-xs text-zinc-400">
           Access your clusters, incident traces, and safety gates.
         </p>
+
+        {error && (
+          <div className="mt-4 rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
@@ -68,12 +86,24 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-white transition"
+            disabled={submitting}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-white disabled:opacity-50 transition"
           >
-            Continue to Console
+            {submitting ? "Signing in..." : "Continue to Console"}
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </form>
+
+        <button
+          type="button"
+          onClick={() => {
+            loginDemo();
+            router.push("/dashboard");
+          }}
+          className="mt-3 w-full rounded-md border border-zinc-800 bg-[#09090B] px-4 py-2 text-xs font-medium text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 transition"
+        >
+          Explore Demo Workspace (No Backend)
+        </button>
 
         <p className="mt-6 text-center text-xs text-zinc-500">
           No workspace yet?{" "}
