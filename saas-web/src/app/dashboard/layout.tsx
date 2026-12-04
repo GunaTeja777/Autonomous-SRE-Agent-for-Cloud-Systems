@@ -8,15 +8,14 @@ import {
   LogOut,
   Server,
   Settings,
-  Shield,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: Activity },
-  { href: "/dashboard/incidents", label: "Incidents & RCA", icon: AlertTriangle },
+  { href: "/dashboard/incidents", label: "Incidents", icon: AlertTriangle },
   { href: "/dashboard/clusters", label: "Clusters", icon: Server },
-  { href: "/dashboard/settings", label: "Safety & Billing", icon: Settings },
+  { href: "/dashboard/settings", label: "Policies & Billing", icon: Settings },
 ];
 
 export default function DashboardLayout({
@@ -28,35 +27,35 @@ export default function DashboardLayout({
   const router = useRouter();
   const { user, logout } = useAuth();
 
-  const orgName = user?.orgName || "Acme Cloud Systems (Demo)";
+  const orgName = user?.orgName || "Acme Cloud (Demo)";
   const plan = (user?.plan || "pro").toUpperCase();
 
   return (
-    <div className="min-h-screen flex bg-slate-950 text-slate-100">
-      {/* Sidebar */}
-      <aside className="hidden md:flex w-64 flex-col border-r border-slate-800/80 bg-slate-900/40">
-        <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 font-mono text-xs font-bold text-slate-950">
-              SRE
-            </div>
-            <span className="font-bold text-white tracking-tight">AegisSRE</span>
+    <div className="min-h-screen flex bg-[#09090B] text-zinc-100">
+      <aside className="hidden md:flex w-60 flex-col border-r border-zinc-800 bg-[#0C0C0E]">
+        <div className="flex h-14 items-center justify-between border-b border-zinc-800 px-4">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-mono text-sm font-semibold text-zinc-100"
+          >
+            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-orange-500" />
+            <span>aegis/sre</span>
           </Link>
-          <span className="rounded bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-300">
+          <span className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-300">
             {plan}
           </span>
         </div>
 
-        <div className="px-4 py-3 border-b border-slate-800/60">
-          <p className="text-[11px] uppercase tracking-wider text-slate-500">
-            Organization
+        <div className="px-4 py-3 border-b border-zinc-800/80">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+            Workspace
           </p>
-          <p className="mt-0.5 truncate text-sm font-medium text-slate-200">
+          <p className="mt-0.5 truncate text-xs font-medium text-zinc-200">
             {orgName}
           </p>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-0.5 p-2.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -67,23 +66,23 @@ export default function DashboardLayout({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium transition ${
                   active
-                    ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-                    : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-100"
+                    ? "bg-zinc-800/90 text-zinc-50"
+                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
                 {item.label}
               </Link>
             );
           })}
         </nav>
 
-        <div className="border-t border-slate-800/80 p-4 space-y-3">
-          <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-400">
-            <Shield className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-            <span>Blast-Radius Gate Active</span>
+        <div className="border-t border-zinc-800 p-3 space-y-2">
+          <div className="flex items-center gap-2 rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-1.5 font-mono text-[11px] text-zinc-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span>Risk Gate Active</span>
           </div>
           {user ? (
             <button
@@ -92,7 +91,7 @@ export default function DashboardLayout({
                 logout();
                 router.push("/");
               }}
-              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition"
+              className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100 transition"
             >
               <span className="truncate">{user.email}</span>
               <LogOut className="h-3.5 w-3.5 shrink-0" />
@@ -100,35 +99,27 @@ export default function DashboardLayout({
           ) : (
             <Link
               href="/login"
-              className="block w-full rounded-lg border border-slate-700 py-2 text-center text-xs font-medium text-slate-300 hover:bg-slate-800"
+              className="block w-full rounded-md border border-zinc-800 py-1.5 text-center text-xs font-medium text-zinc-300 hover:bg-zinc-900"
             >
-              Sign in for Workspace
+              Sign in
             </Link>
           )}
         </div>
       </aside>
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile header */}
-        <header className="md:hidden flex items-center justify-between border-b border-slate-800 bg-slate-900/60 px-4 py-3">
-          <Link href="/" className="font-bold text-white">
-            AegisSRE
+        <header className="md:hidden flex items-center justify-between border-b border-zinc-800 bg-[#0C0C0E] px-4 py-3">
+          <Link href="/" className="font-mono text-sm font-semibold text-zinc-100">
+            aegis/sre
           </Link>
-          <div className="flex items-center gap-3 text-xs">
-            <Link href="/dashboard" className="text-slate-300">
-              Overview
-            </Link>
-            <Link href="/dashboard/incidents" className="text-slate-300">
-              Incidents
-            </Link>
-            <Link href="/dashboard/clusters" className="text-slate-300">
-              Clusters
-            </Link>
+          <div className="flex items-center gap-4 text-xs text-zinc-400">
+            <Link href="/dashboard">Overview</Link>
+            <Link href="/dashboard/incidents">Incidents</Link>
+            <Link href="/dashboard/clusters">Clusters</Link>
           </div>
         </header>
 
-        <main className="flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-6 lg:p-8 max-w-6xl w-full mx-auto">
           {children}
         </main>
       </div>
