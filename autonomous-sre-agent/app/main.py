@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.utils.logger import setup_logging, get_logger
 from app.orchestrator.incident_orchestrator import IncidentOrchestrator
-from app.api import health, routes
+from app.api import health, routes, auth_routes
 
 logger = get_logger(__name__)
 
@@ -66,6 +66,7 @@ app.add_middleware(
 # Include routers
 app.include_router(health.router)
 app.include_router(routes.router, prefix="/api")
+app.include_router(auth_routes.router, prefix="/api")
 
 # Mount web dashboard static files
 import os
