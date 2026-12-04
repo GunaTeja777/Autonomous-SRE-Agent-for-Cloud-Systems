@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { CreditCard, Key, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import type { SaaSUser } from "@/lib/types";
 
@@ -22,72 +21,67 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-4xl">
+    <div className="space-y-8 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-white">
-          Safety Policies & Billing
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
+          Policies & Billing
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Configure autonomous remediation guardrails, tenant API keys, and
-          subscription tier.
+        <p className="mt-1 text-xs text-zinc-400">
+          Configure blast-radius safety gates, subscription tier, and daemon tokens.
         </p>
       </div>
 
-      {/* Safety Gates */}
       <form
         onSubmit={handleSave}
-        className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5"
+        className="rounded-lg border border-zinc-800 bg-[#111113] p-6 space-y-5"
       >
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-emerald-400" />
-          <h2 className="text-base font-semibold text-white">
-            Autonomous Safety Gates
-          </h2>
-        </div>
+        <h2 className="text-sm font-semibold text-zinc-100">
+          Autonomous Safety Gates
+        </h2>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/60 p-4 cursor-pointer">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex items-center justify-between rounded-md border border-zinc-800 bg-[#09090B] p-3.5 cursor-pointer">
             <div>
-              <p className="text-sm font-medium text-white">Auto-Remediate</p>
-              <p className="text-xs text-slate-400">
-                Execute low/medium risk fixes without waiting
+              <p className="text-xs font-medium text-zinc-100">Auto-Remediate</p>
+              <p className="text-[11px] text-zinc-500">
+                Execute approved-risk fixes automatically
               </p>
             </div>
             <input
               type="checkbox"
               checked={autoRemediate}
               onChange={(e) => setAutoRemediate(e.target.checked)}
-              className="h-4 w-4 accent-cyan-500"
+              className="h-4 w-4 accent-orange-500"
             />
           </label>
 
-          <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/60 p-4 cursor-pointer">
+          <label className="flex items-center justify-between rounded-md border border-zinc-800 bg-[#09090B] p-3.5 cursor-pointer">
             <div>
-              <p className="text-sm font-medium text-white">Dry Run Mode</p>
-              <p className="text-xs text-slate-400">
-                Validate plans in sandbox without mutating pods
+              <p className="text-xs font-medium text-zinc-100">Dry Run Mode</p>
+              <p className="text-[11px] text-zinc-500">
+                Sandbox validate without mutating cluster
               </p>
             </div>
             <input
               type="checkbox"
               checked={dryRun}
               onChange={(e) => setDryRun(e.target.checked)}
-              className="h-4 w-4 accent-cyan-500"
+              className="h-4 w-4 accent-orange-500"
             />
           </label>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">
-              Max Auto-Approved Risk Level
+            <label className="block text-xs text-zinc-400 mb-1.5">
+              Max Auto-Approved Risk
             </label>
             <select
               value={riskThreshold}
               onChange={(e) =>
                 setRiskThreshold(e.target.value as "low" | "medium" | "high")
               }
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-zinc-500 focus:outline-none"
             >
               <option value="low">Low (pod restart only)</option>
               <option value="medium">Medium (scaling & patches)</option>
@@ -96,8 +90,8 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">
-              Minimum RCA Confidence ({confidence}%)
+            <label className="block text-xs text-zinc-400 mb-1.5">
+              Confidence Threshold ({confidence}%)
             </label>
             <input
               type="range"
@@ -105,74 +99,66 @@ export default function SettingsPage() {
               max={99}
               value={confidence}
               onChange={(e) => setConfidence(Number(e.target.value))}
-              className="w-full accent-cyan-500 mt-2"
+              className="w-full accent-orange-500 mt-2"
             />
           </div>
         </div>
 
         <div className="flex items-center justify-between pt-2">
           {saved ? (
-            <span className="text-xs text-emerald-400">
-              Safety policy saved for organization.
+            <span className="font-mono text-xs text-emerald-400">
+              Policy updated.
             </span>
           ) : (
             <span />
           )}
           <button
             type="submit"
-            className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 transition"
+            className="rounded-md bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition"
           >
             Save Policy
           </button>
         </div>
       </form>
 
-      {/* Plan & Billing */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <CreditCard className="h-5 w-5 text-cyan-400" />
-          <h2 className="text-base font-semibold text-white">
-            Subscription Plan
-          </h2>
-        </div>
+      <div className="rounded-lg border border-zinc-800 bg-[#111113] p-6 space-y-4">
+        <h2 className="text-sm font-semibold text-zinc-100">Plan</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           {(["starter", "pro", "enterprise"] as SaaSUser["plan"][]).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => updatePlan(p)}
-              className={`rounded-xl border p-4 text-left transition ${
+              className={`rounded-md border p-3.5 text-left transition ${
                 currentPlan === p
-                  ? "border-cyan-500 bg-cyan-500/10"
-                  : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
+                  ? "border-zinc-400 bg-zinc-900"
+                  : "border-zinc-800 bg-[#09090B] hover:border-zinc-700"
               }`}
             >
-              <p className="font-semibold capitalize text-white">{p}</p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="text-xs font-semibold capitalize text-zinc-100">
+                {p}
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-zinc-400">
                 {p === "starter"
-                  ? "$0/mo • 1 cluster"
+                  ? "$0/mo · 1 cluster"
                   : p === "pro"
-                  ? "$79/mo • 10 clusters"
-                  : "$399/mo • Unlimited"}
+                  ? "$79/mo · 10 clusters"
+                  : "$399/mo · Unlimited"}
               </p>
             </button>
           ))}
         </div>
       </div>
 
-      {/* API Key */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-3">
-        <div className="flex items-center gap-2">
-          <Key className="h-5 w-5 text-amber-400" />
-          <h2 className="text-base font-semibold text-white">
-            Tenant Ingestion Key
-          </h2>
-        </div>
-        <p className="text-xs text-slate-400">
-          Used by `sre-agent-daemon` pods to authenticate outbound gRPC/WebSocket
-          tunnels.
+      <div className="rounded-lg border border-zinc-800 bg-[#111113] p-6 space-y-2.5">
+        <h2 className="text-sm font-semibold text-zinc-100">
+          Tenant Ingestion Key
+        </h2>
+        <p className="text-xs text-zinc-400">
+          Passed to <code className="text-zinc-200">sre-agent-daemon</code>{" "}
+          for outbound tunnel authentication.
         </p>
-        <div className="rounded-xl border border-slate-800 bg-slate-950 px-4 py-3 font-mono text-xs text-cyan-300">
+        <div className="rounded-md border border-zinc-800 bg-[#09090B] px-3.5 py-2.5 font-mono text-xs text-zinc-200">
           ags_live_7f91c2b8e4a0d319
         </div>
       </div>
