@@ -3,79 +3,75 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  Activity,
   ArrowRight,
-  Bot,
+  ArrowUpRight,
   Check,
-  Cpu,
-  Database,
-  GitBranch,
-  Lock,
-  RotateCcw,
-  ShieldCheck,
-  Sparkles,
+  Copy,
   Terminal,
-  Zap,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 const AGENTS = [
   {
+    code: "01",
     name: "Metric Agent",
-    weight: "30%",
-    desc: "Evaluates Prometheus CPU, memory, error rate & p99 latency with Isolation Forest.",
-    color: "text-cyan-400 border-cyan-500/30 bg-cyan-500/10",
+    weight: "0.30",
+    source: "Prometheus",
+    desc: "Evaluates CPU throttling, working-set memory, HTTP 5xx rates, and p99 latency via threshold + Isolation Forest.",
   },
   {
+    code: "02",
     name: "Log Agent",
-    weight: "30%",
-    desc: "Scans Grafana Loki streams for OOMKilled, CrashLoopBackOff & stack traces.",
-    color: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+    weight: "0.30",
+    source: "Grafana Loki",
+    desc: "Streams pod logs for OOMKilled cgroup terminations, CrashLoopBackOff traces, and panics.",
   },
   {
+    code: "03",
     name: "Kubernetes Agent",
-    weight: "30%",
-    desc: "Inspects pod phases, restart counts, readiness probes & cluster events.",
-    color: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+    weight: "0.30",
+    source: "K8s API",
+    desc: "Inspects pod phases, container restart deltas, readiness probes, and scheduling events.",
   },
   {
+    code: "04",
     name: "Trace Agent",
-    weight: "10%",
-    desc: "Correlates Jaeger distributed spans, slow dependencies & upstream timeouts.",
-    color: "text-purple-400 border-purple-500/30 bg-purple-500/10",
+    weight: "0.10",
+    source: "Jaeger",
+    desc: "Pinpoints upstream dependency timeouts and distributed span bottlenecks across services.",
   },
 ];
 
-const FEATURES = [
+const CAPABILITIES = [
   {
-    icon: Bot,
-    title: "Multi-Agent Consensus",
-    desc: "Four specialist agents diagnose telemetry in parallel and vote on root cause before any action is proposed.",
+    tag: "CONSENSUS",
+    title: "Weighted Multi-Agent Voting",
+    desc: "Four independent diagnostic agents evaluate telemetry concurrently before a Consensus Agent reconciles dissenting views.",
   },
   {
-    icon: Sparkles,
-    title: "Gemini 2.5 Flash Reasoning",
-    desc: "Deep contextual RCA that reconciles specialist signals with historical incidents and markdown runbooks.",
+    tag: "REASONING",
+    title: "Gemini 2.5 Flash + Runbook RAG",
+    desc: "Correlates live cluster telemetry against your Markdown runbooks and past postmortems indexed in vector memory.",
   },
   {
-    icon: ShieldCheck,
-    title: "Blast-Radius Risk Gating",
-    desc: "Programmatic Risk Agent + Sandbox Validator enforce confidence thresholds and human-in-the-loop approvals.",
+    tag: "SAFETY GATE",
+    title: "Blast-Radius Risk Policy",
+    desc: "Every plan passes through RiskAgent and SandboxValidator. High-impact mutations pause in needs_human until approved.",
   },
   {
-    icon: RotateCcw,
-    title: "LIFO Rollback Guarantee",
-    desc: "Every remediation step is recorded with its reverse action and automatically rolled back if verification fails.",
+    tag: "RECOVERY",
+    title: "Deterministic LIFO Rollback",
+    desc: "Executed steps are pushed onto a rollback stack. If post-remediation verification fails, actions unwind in reverse order.",
   },
   {
-    icon: Database,
-    title: "Vector Incident Memory",
-    desc: "Postmortems and operational runbooks are indexed into tenant-isolated vector memory for instant recall.",
+    tag: "SECURITY",
+    title: "Outbound-Only Cluster Daemon",
+    desc: "No inbound firewall ports or uploaded kubeconfigs. A single Helm chart opens an outbound tunnel from your cluster.",
   },
   {
-    icon: Lock,
-    title: "Zero-Inbound Cluster Daemon",
-    desc: "Deploy a lightweight outbound daemon in any EKS, GKE, AKS, or local cluster—never upload raw kubeconfigs.",
+    tag: "POSTMORTEM",
+    title: "Automated Incident Reports",
+    desc: "Generates structured Markdown postmortems on resolution and indexes root causes for future incident recall.",
   },
 ];
 
@@ -85,113 +81,120 @@ const PLANS = [
     name: "Starter",
     monthly: 0,
     annual: 0,
-    tagline: "For indie builders & local Kubernetes clusters",
+    desc: "Single-cluster monitoring & dry-run diagnostics.",
     features: [
-      "1 connected Kubernetes cluster",
+      "1 Kubernetes cluster",
       "Up to 15 monitored pods",
-      "Multi-agent RCA & Gemini Flash",
-      "Dry-run & manual approval mode",
-      "7-day incident retention",
+      "Multi-agent RCA + Gemini Flash",
+      "Dry-run & manual approval gate",
+      "7-day incident history",
     ],
     cta: "Start Free",
-    highlight: false,
+    featured: false,
   },
   {
     id: "pro",
     name: "Pro",
     monthly: 99,
     annual: 79,
-    tagline: "For production teams automating MTTR",
+    desc: "Autonomous remediation for production teams.",
     features: [
       "Up to 10 Kubernetes clusters",
-      "Unlimited monitored pods & namespaces",
-      "Auto-remediation with LIFO rollback",
-      "Custom Runbook RAG + Vector Memory",
-      "Slack / PagerDuty approval webhooks",
+      "Unlimited pods & namespaces",
+      "Auto-remediation + LIFO rollback",
+      "Runbook RAG & vector memory",
+      "Slack / PagerDuty approval hooks",
       "90-day postmortem archive",
     ],
-    cta: "Start 14-Day Pro Trial",
-    highlight: true,
+    cta: "Start 14-Day Trial",
+    featured: true,
   },
   {
     id: "enterprise",
     name: "Enterprise",
     monthly: 499,
     annual: 399,
-    tagline: "Dedicated isolation, SSO & compliance",
+    desc: "Dedicated isolation, SAML SSO & custom SLAs.",
     features: [
-      "Unlimited clusters & multi-region",
-      "Dedicated PostgreSQL & Qdrant tenant",
+      "Unlimited clusters & regions",
+      "Dedicated Postgres RLS & Qdrant",
       "SAML SSO, SCIM & custom RBAC",
-      "SOC2 audit logs & custom SLAs",
+      "SOC2 audit trail export",
       "Bring-your-own Gemini / Vertex key",
     ],
     cta: "Contact Sales",
-    highlight: false,
+    featured: false,
   },
 ];
 
 export default function LandingPage() {
   const [annual, setAnnual] = useState(true);
+  const [copied, setCopied] = useState(false);
   const { user } = useAuth();
 
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-      {/* Navbar */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 font-mono text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20">
-              SRE
-            </div>
-            <div>
-              <span className="text-lg font-bold tracking-tight text-white">
-                AegisSRE
-              </span>
-              <span className="ml-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
-                SaaS
-              </span>
-            </div>
-          </Link>
+  const installCmd =
+    "helm install aegis-daemon aegis/sre-agent -n aegis-system --create-namespace";
 
-          <nav className="hidden md:flex items-center gap-8 text-sm text-slate-300">
-            <a href="#architecture" className="hover:text-white transition">
-              Architecture
-            </a>
-            <a href="#features" className="hover:text-white transition">
-              Features
-            </a>
-            <a href="#pricing" className="hover:text-white transition">
-              Pricing
-            </a>
-            <Link href="/dashboard" className="hover:text-white transition">
-              Live Console
+  const copyCmd = async () => {
+    try {
+      await navigator.clipboard.writeText(installCmd);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#09090B] text-zinc-100">
+      {/* Top Navigation */}
+      <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-[#09090B]/90 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-6">
+          <div className="flex items-center gap-8">
+            <Link href="/" className="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight text-zinc-100">
+              <span className="inline-block h-2.5 w-2.5 rounded-xs bg-orange-500" />
+              <span>aegis/sre</span>
             </Link>
-          </nav>
+
+            <nav className="hidden md:flex items-center gap-6 text-[13px] text-zinc-400">
+              <a href="#pipeline" className="hover:text-zinc-100 transition-colors">
+                Pipeline
+              </a>
+              <a href="#capabilities" className="hover:text-zinc-100 transition-colors">
+                Capabilities
+              </a>
+              <a href="#pricing" className="hover:text-zinc-100 transition-colors">
+                Pricing
+              </a>
+              <Link href="/dashboard" className="hover:text-zinc-100 transition-colors">
+                Console
+              </Link>
+            </nav>
+          </div>
 
           <div className="flex items-center gap-3">
             {user ? (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400 transition"
+                className="inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition"
               >
                 Open Console
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 hover:text-white transition"
+                  className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition"
                 >
-                  Sign in
+                  Log in
                 </Link>
                 <Link
                   href="/signup"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400 transition shadow-lg shadow-cyan-500/20"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition"
                 >
-                  Start Free
-                  <ArrowRight className="h-4 w-4" />
+                  Deploy Agent
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </>
             )}
@@ -199,108 +202,140 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-slate-800/60 pt-20 pb-24">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-500/15 via-slate-950 to-slate-950" />
-        <div className="relative mx-auto max-w-7xl px-6">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 text-xs font-medium text-cyan-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Powered by Multi-Agent Consensus + Google Gemini 2.5 Flash
-            </div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-6xl leading-[1.1]">
-              Self-Healing Kubernetes,{" "}
-              <span className="bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 bg-clip-text text-transparent">
-                Verified by AI Agents
-              </span>
-            </h1>
-            <p className="mt-6 text-lg text-slate-400 leading-relaxed">
-              Detect production anomalies in seconds, triangulate root cause across
-              metrics, logs, traces, and K8s events, and execute safety-gated
-              remediations with automatic LIFO rollback.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-              <Link
-                href="/signup"
-                className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-6 py-3.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 transition shadow-xl shadow-cyan-500/25"
-              >
-                Connect Your First Cluster
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3.5 text-sm font-semibold text-slate-200 hover:border-slate-500 hover:bg-slate-800 transition"
-              >
-                <Activity className="h-4 w-4 text-emerald-400" />
-                Explore Live Console
-              </Link>
-            </div>
-          </div>
+      {/* Hero Section (Asymmetric 12-Col) */}
+      <section className="border-b border-zinc-800">
+        <div className="mx-auto max-w-7xl px-6 py-16 lg:py-24">
+          <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 border border-zinc-800 bg-zinc-900/70 px-2.5 py-1 rounded text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Multi-Agent RCA · Gemini 2.5 Flash · K8s
+              </div>
 
-          {/* Interactive Terminal / Pipeline Preview */}
-          <div className="mt-16 mx-auto max-w-5xl rounded-2xl border border-slate-800 bg-slate-900/70 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-rose-500/80" />
-                <span className="h-3 w-3 rounded-full bg-amber-500/80" />
-                <span className="h-3 w-3 rounded-full bg-emerald-500/80" />
-                <span className="ml-3 font-mono text-xs text-slate-400">
-                  aegis-control-plane — incident inc-8f2a9c10
-                </span>
+              <h1 className="text-4xl font-bold tracking-[-0.035em] text-zinc-50 sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
+                Autonomous incident response for Kubernetes.
+              </h1>
+
+              <p className="max-w-xl text-base text-zinc-400 leading-relaxed">
+                AegisSRE continuously watches Prometheus, Loki, Jaeger, and
+                Kubernetes events. When a workload degrades, four specialist
+                agents triangulate root cause and execute sandbox-verified fixes
+                with automatic LIFO rollback.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center gap-2 rounded-md bg-zinc-100 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-white transition"
+                >
+                  Start Free Workspace
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800/80 transition"
+                >
+                  Live Control Plane
+                  <ArrowUpRight className="h-4 w-4 text-zinc-400" />
+                </Link>
               </div>
-              <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] text-emerald-400">
-                MTTR: 28s
-              </span>
+
+              {/* Copyable Helm Command */}
+              <div className="pt-2">
+                <div className="inline-flex max-w-full items-center gap-3 rounded-md border border-zinc-800 bg-[#111113] px-3.5 py-2 font-mono text-xs text-zinc-300">
+                  <Terminal className="h-3.5 w-3.5 text-orange-400 shrink-0" />
+                  <span className="truncate">{installCmd}</span>
+                  <button
+                    type="button"
+                    onClick={copyCmd}
+                    className="ml-2 shrink-0 text-zinc-500 hover:text-zinc-200 transition"
+                    title="Copy command"
+                  >
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="grid gap-6 p-6 md:grid-cols-2 font-mono text-xs">
-              <div className="space-y-2.5 text-slate-300">
-                <p className="text-slate-500"># 1. Connect cluster via outbound daemon</p>
-                <p className="text-cyan-300">
-                  $ helm install aegis-daemon aegis/sre-agent \
-                </p>
-                <p className="pl-4 text-slate-300">
-                  --set tenantToken=ags_live_9f82c1e0 \
-                </p>
-                <p className="pl-4 text-slate-300">
-                  --set safety.autoRemediate=false
-                </p>
-                <div className="pt-3 border-t border-slate-800 space-y-1.5">
-                  <p className="text-amber-300">
-                    [ANOMALY] payment-api memory=96% OOMKilled (restarts=4)
-                  </p>
-                  <p className="text-emerald-300">
-                    [CONSENSUS] memory_leak (confidence=0.95, agreement=full)
-                  </p>
-                  <p className="text-purple-300">
-                    [GEMINI-2.5] Matched Runbook RB-002 → scale_deployment(5)
-                  </p>
-                  <p className="text-cyan-300">
-                    [RISK-GATE] medium risk → awaiting human approval
-                  </p>
+
+            {/* Right: Crisp Incident Trace Panel */}
+            <div className="lg:col-span-5">
+              <div className="rounded-lg border border-zinc-800 bg-[#111113] overflow-hidden">
+                <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2.5 bg-zinc-900/60">
+                  <div className="flex items-center gap-2 font-mono text-xs text-zinc-300">
+                    <span className="text-zinc-500">INC</span>
+                    <span className="text-zinc-100 font-medium">inc-8f2a9c10</span>
+                    <span className="text-zinc-600">·</span>
+                    <span className="text-zinc-400">payment-api</span>
+                  </div>
+                  <span className="rounded border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-orange-300">
+                    needs_human
+                  </span>
                 </div>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Diagnostic Consensus</span>
-                  <span className="text-emerald-400 font-semibold">95% Match</span>
-                </div>
-                <div className="space-y-2">
-                  {[
-                    ["MetricAgent", "85%", "w-[85%] bg-cyan-400"],
-                    ["LogAgent", "95%", "w-[95%] bg-emerald-400"],
-                    ["KubernetesAgent", "95%", "w-[95%] bg-amber-400"],
-                    ["TraceAgent", "78%", "w-[78%] bg-purple-400"],
-                  ].map(([label, pct, bar]) => (
-                    <div key={label} className="space-y-1">
-                      <div className="flex justify-between text-[11px]">
-                        <span className="text-slate-300">{label}</span>
-                        <span className="text-slate-400">{pct}</span>
+
+                <div className="divide-y divide-zinc-800/80 font-mono text-xs">
+                  <div className="px-4 py-3 space-y-1">
+                    <div className="flex justify-between text-[11px] text-zinc-500">
+                      <span>TRIGGER · ISOLATION FOREST</span>
+                      <span className="tabular-nums">01:14:02 UTC</span>
+                    </div>
+                    <p className="text-zinc-200">
+                      mem_working_set=96.0% · OOMKilled · restarts=4
+                    </p>
+                  </div>
+
+                  <div className="px-4 py-3 space-y-2">
+                    <div className="flex justify-between text-[11px] text-zinc-500">
+                      <span>DIAGNOSTIC CONSENSUS</span>
+                      <span className="text-emerald-400 tabular-nums">95% CONF</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">MetricAgent</span>
+                        <span className="text-zinc-200 tabular-nums">0.85</span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-800">
-                        <div className={`h-1.5 rounded-full ${bar}`} />
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">LogAgent</span>
+                        <span className="text-zinc-200 tabular-nums">0.95</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">K8sAgent</span>
+                        <span className="text-zinc-200 tabular-nums">0.95</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">TraceAgent</span>
+                        <span className="text-zinc-200 tabular-nums">0.78</span>
                       </div>
                     </div>
-                  ))}
+                  </div>
+
+                  <div className="px-4 py-3 space-y-1">
+                    <div className="flex justify-between text-[11px] text-zinc-500">
+                      <span>PROPOSED REMEDIATION</span>
+                      <span className="text-zinc-400">RB-002</span>
+                    </div>
+                    <p className="text-zinc-200">
+                      scale_deployment(payment-api, replicas=5)
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      rollback: scale_deployment(replicas=2)
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between px-4 py-2.5 bg-zinc-900/40">
+                    <span className="text-[11px] text-zinc-400">
+                      Risk Level: <span className="text-zinc-200">MEDIUM</span>
+                    </span>
+                    <Link
+                      href="/dashboard/incidents"
+                      className="text-[11px] font-semibold text-orange-400 hover:text-orange-300"
+                    >
+                      Inspect Trace →
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>
@@ -308,37 +343,36 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Architecture Section */}
-      <section id="architecture" className="py-20 border-b border-slate-800/60">
-        <div className="mx-auto max-w-7xl px-6">
-          <div className="max-w-2xl">
-            <h2 className="text-3xl font-bold text-white">
-              Four Specialist Agents. One Verified Decision.
-            </h2>
-            <p className="mt-3 text-slate-400">
-              Every anomaly triggers concurrent telemetry analysis before Gemini
-              synthesizes a sandbox-validated remediation plan.
+      {/* Specialist Pipeline (1px Hairline Grid) */}
+      <section id="pipeline" className="border-b border-zinc-800">
+        <div className="mx-auto max-w-7xl px-6 py-16">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between mb-10">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-wider text-zinc-500">
+                Diagnostic Network
+              </p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+                Four concurrent agents, weighted consensus.
+              </h2>
+            </div>
+            <p className="text-sm text-zinc-400 max-w-md">
+              Telemetry is gathered in parallel and scored before Gemini 2.5
+              Flash synthesizes a remediation plan.
             </p>
           </div>
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+
+          <div className="grid border border-zinc-800 rounded-lg overflow-hidden md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-zinc-800 bg-[#111113]">
             {AGENTS.map((a) => (
-              <div
-                key={a.name}
-                className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 flex flex-col justify-between"
-              >
+              <div key={a.code} className="p-6 flex flex-col justify-between gap-6">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold ${a.color}`}
-                    >
-                      Weight {a.weight}
-                    </span>
-                    <Cpu className="h-4 w-4 text-slate-500" />
+                  <div className="flex items-center justify-between font-mono text-xs text-zinc-500">
+                    <span>{a.code} / {a.source}</span>
+                    <span className="text-zinc-300 tabular-nums">w={a.weight}</span>
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold text-white">
+                  <h3 className="mt-4 text-base font-semibold text-zinc-100">
                     {a.name}
                   </h3>
-                  <p className="mt-2 text-sm text-slate-400 leading-relaxed">
+                  <p className="mt-2 text-xs text-zinc-400 leading-relaxed">
                     {a.desc}
                   </p>
                 </div>
@@ -348,59 +382,60 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Features */}
-      <section id="features" className="py-20 border-b border-slate-800/60">
-        <div className="mx-auto max-w-7xl px-6">
-          <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl font-bold text-white">
-              Built for Production Safety & Speed
-            </h2>
-            <p className="mt-3 text-slate-400">
-              Enterprise-grade guardrails ensure autonomous actions never become
-              autonomous outages.
+      {/* Capabilities (Hairline Grid) */}
+      <section id="capabilities" className="border-b border-zinc-800">
+        <div className="mx-auto max-w-7xl px-6 py-16">
+          <div className="mb-10">
+            <p className="font-mono text-xs uppercase tracking-wider text-zinc-500">
+              Control Plane
             </p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+              Built with production guardrails first.
+            </h2>
           </div>
-          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => {
-              const Icon = f.icon;
-              return (
-                <div
-                  key={f.title}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 hover:border-slate-700 transition"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <h3 className="mt-4 text-lg font-semibold text-white">
-                    {f.title}
-                  </h3>
-                  <p className="mt-2 text-sm text-slate-400 leading-relaxed">
-                    {f.desc}
-                  </p>
-                </div>
-              );
-            })}
+
+          <div className="grid border border-zinc-800 rounded-lg overflow-hidden md:grid-cols-3 divide-y md:divide-y-0 divide-zinc-800 bg-[#111113]">
+            {CAPABILITIES.map((c, idx) => (
+              <div
+                key={c.title}
+                className={`p-6 border-zinc-800 ${
+                  idx % 3 !== 2 ? "md:border-r" : ""
+                } ${idx < 3 ? "md:border-b" : ""}`}
+              >
+                <span className="font-mono text-[10px] uppercase tracking-widest text-orange-400">
+                  {c.tag}
+                </span>
+                <h3 className="mt-2.5 text-base font-semibold text-zinc-100">
+                  {c.title}
+                </h3>
+                <p className="mt-2 text-xs text-zinc-400 leading-relaxed">
+                  {c.desc}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="py-20">
+      <section id="pricing" className="py-16">
         <div className="mx-auto max-w-7xl px-6">
-          <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl font-bold text-white">
-              Simple, Cluster-Based Pricing
-            </h2>
-            <p className="mt-3 text-slate-400">
-              Start free on your local or staging cluster. Upgrade when you are
-              ready for autonomous production remediation.
-            </p>
-            <div className="mt-6 inline-flex items-center rounded-xl border border-slate-800 bg-slate-900 p-1">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-10">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-wider text-zinc-500">
+                Pricing
+              </p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+                Predictable per-cluster tiers.
+              </h2>
+            </div>
+
+            <div className="inline-flex items-center rounded-md border border-zinc-800 bg-[#111113] p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setAnnual(false)}
-                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
-                  !annual ? "bg-slate-800 text-white" : "text-slate-400"
+                className={`rounded px-3 py-1.5 font-medium transition ${
+                  !annual ? "bg-zinc-800 text-zinc-100" : "text-zinc-500"
                 }`}
               >
                 Monthly
@@ -408,49 +443,51 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={() => setAnnual(true)}
-                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
-                  annual ? "bg-cyan-500 text-slate-950" : "text-slate-400"
+                className={`rounded px-3 py-1.5 font-medium transition ${
+                  annual ? "bg-zinc-100 text-zinc-950" : "text-zinc-500"
                 }`}
               >
-                Annual (Save 20%)
+                Annual (-20%)
               </button>
             </div>
           </div>
 
-          <div className="mt-12 grid gap-8 lg:grid-cols-3">
+          <div className="grid gap-6 lg:grid-cols-3">
             {PLANS.map((plan) => {
               const price = annual ? plan.annual : plan.monthly;
               return (
                 <div
                   key={plan.id}
-                  className={`rounded-2xl border p-8 flex flex-col justify-between ${
-                    plan.highlight
-                      ? "border-cyan-500/60 bg-slate-900/90 shadow-2xl shadow-cyan-500/10"
-                      : "border-slate-800 bg-slate-900/40"
+                  className={`rounded-lg border p-6 flex flex-col justify-between ${
+                    plan.featured
+                      ? "border-zinc-500 bg-[#141417]"
+                      : "border-zinc-800 bg-[#111113]"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xl font-bold text-white">
+                      <h3 className="text-lg font-semibold text-zinc-100">
                         {plan.name}
                       </h3>
-                      {plan.highlight && (
-                        <span className="rounded-full bg-cyan-500/15 px-3 py-1 text-xs font-semibold text-cyan-300">
-                          Most Popular
+                      {plan.featured && (
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-orange-400">
+                          Recommended
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-sm text-slate-400">{plan.tagline}</p>
-                    <div className="mt-6 flex items-baseline gap-1">
-                      <span className="text-4xl font-extrabold text-white">
+                    <p className="mt-1.5 text-xs text-zinc-400">{plan.desc}</p>
+
+                    <div className="mt-6 flex items-baseline gap-1 font-display">
+                      <span className="text-4xl font-bold tracking-tight text-zinc-50 tabular-nums">
                         ${price}
                       </span>
-                      <span className="text-sm text-slate-400">/month</span>
+                      <span className="text-xs text-zinc-500">/month</span>
                     </div>
-                    <ul className="mt-6 space-y-3 text-sm text-slate-300">
+
+                    <ul className="mt-6 space-y-2.5 border-t border-zinc-800 pt-5 text-xs text-zinc-300">
                       {plan.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2.5">
-                          <Check className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                        <li key={feat} className="flex items-center gap-2.5">
+                          <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -459,14 +496,14 @@ export default function LandingPage() {
 
                   <Link
                     href={`/signup?plan=${plan.id}`}
-                    className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                      plan.highlight
-                        ? "bg-cyan-500 text-slate-950 hover:bg-cyan-400"
-                        : "border border-slate-700 bg-slate-800/70 text-white hover:bg-slate-800"
+                    className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-md px-4 py-2.5 text-xs font-semibold transition ${
+                      plan.featured
+                        ? "bg-zinc-100 text-zinc-950 hover:bg-white"
+                        : "border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
                     }`}
                   >
                     {plan.cta}
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               );
@@ -476,27 +513,17 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-slate-800/80 py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 sm:flex-row text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-cyan-400" />
-            <span>AegisSRE — Autonomous SRE Agent for Cloud Systems</span>
-          </div>
+      <footer className="mt-auto border-t border-zinc-800 py-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 sm:flex-row font-mono text-xs text-zinc-500">
+          <span>aegis/sre — Autonomous SRE Agent for Cloud Systems</span>
           <div className="flex items-center gap-6">
-            <Link href="/dashboard" className="hover:text-slate-300">
+            <Link href="/dashboard" className="hover:text-zinc-300">
               Console
             </Link>
-            <Link href="/login" className="hover:text-slate-300">
-              Sign In
+            <Link href="/login" className="hover:text-zinc-300">
+              Log in
             </Link>
-            <span className="inline-flex items-center gap-1">
-              <GitBranch className="h-3.5 w-3.5" />
-              v1.0.0 SaaS
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Zap className="h-3.5 w-3.5 text-amber-400" />
-              Gemini 2.5 Flash
-            </span>
+            <span>v1.0.0</span>
           </div>
         </div>
       </footer>
