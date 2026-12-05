@@ -234,6 +234,11 @@ export default function DashboardOverviewPage() {
                 </span>
               </Link>
             ))}
+            {incidents.length === 0 && (
+              <div className="px-5 py-8 text-center text-xs text-zinc-500">
+                No incidents recorded for this organization yet.
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -279,6 +284,13 @@ export default function DashboardOverviewPage() {
                   <td className="px-5 py-3 font-mono text-zinc-500">{pod.node}</td>
                 </tr>
               ))}
+              {(cluster?.pods || []).length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-5 py-6 text-center text-zinc-500">
+                    No workloads reported. Connect a Kubernetes cluster in Clusters to monitor pods.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

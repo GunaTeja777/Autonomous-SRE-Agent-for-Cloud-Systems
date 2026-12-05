@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Plus } from "lucide-react";
-import { createOrgCluster, INITIAL_CLUSTERS, listOrgClusters } from "@/lib/api";
+import { createOrgCluster, listOrgClusters } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { ConnectedCluster } from "@/lib/types";
 
 export default function ClustersPage() {
   const { user } = useAuth();
-  const [clusters, setClusters] = useState<ConnectedCluster[]>(INITIAL_CLUSTERS);
+  const [clusters, setClusters] = useState<ConnectedCluster[]>([]);
   const [showWizard, setShowWizard] = useState(false);
   const [newName, setNewName] = useState("prod-eks-us-west-2");
   const [newProvider, setNewProvider] =

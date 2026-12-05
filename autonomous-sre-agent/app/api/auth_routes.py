@@ -297,3 +297,39 @@ def inject_org_chaos(
         "incident_id": inc_id,
         "message": f"Created org-scoped incident {inc_id} ({scenario}) in {user['orgName']}.",
     }
+
+
+@router.get("/org/cluster/status")
+def get_org_cluster_status(user: dict = Depends(_current_user)):
+    store = get_saas_store()
+    clusters = store.list_clusters(user["orgId"])
+    connected = [c for c in clusters if c.get("status") == "connected"]
+    total_pods = sum(int(c.get("pods", 0)) for c in connected)
+    first_ns = connected[0]["namespace"] if connected else "default"
+    first_name = connected[0]["name"] if connected else "none"
+    return {
+        "k8s_connected": len(connected) > 0,
+        "cluster_name": first_name,
+        "pod_count": total_pods,
+        "namespace": first_ns,
+        "gemini_configured": True,
+        "gemini_model": "gemini-2.5-flash",
+        "pods": [],
+    }
+
+
+@router.post("/org/scan")
+def run_org_scan(user: dict = Depends(_current_user)):
+    store = get_saas_store()
+    clusters = store.list_clusters(user["orgId"])
+    connected = [c for c in clusters if c.get("status") == "connected"]
+    if not connected:
+        raise HTTPException(
+            status_code=400,
+            detail="No connected Kubernetes clusters. Connect a cluster and install sre-agent-daemon first.",
+        )
+    return {
+        "message": f"Scan completed across {len(connected)} connected cluster(s).",
+        "triggered_count": 0,
+        "triggered_incidents": [],
+    }

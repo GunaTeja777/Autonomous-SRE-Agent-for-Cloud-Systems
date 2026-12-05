@@ -197,28 +197,6 @@ class SaaSStore:
                 ),
                 (org_id, now),
             )
-            conn.execute(
-                self._q(
-                    """
-                    INSERT INTO clusters (id, org_id, name, provider, namespace, status, nodes, pods, agent_token, last_heartbeat, agent_version, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """
-                ),
-                (
-                    f"cls-{uuid.uuid4().hex[:8]}",
-                    org_id,
-                    "desktop-control-plane",
-                    "Docker Desktop",
-                    "default",
-                    "connected",
-                    1,
-                    5,
-                    f"ags_cls_{secrets.token_hex(8)}",
-                    "just now",
-                    "v1.4.0",
-                    now,
-                ),
-            )
 
         return self.get_user_by_id(user_id)  # type: ignore[return-value]
 
