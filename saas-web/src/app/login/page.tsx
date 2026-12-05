@@ -97,10 +97,22 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={() => {
+            setEmail("sre@aegissre.io");
+            setPassword("aegis123");
+            setError(null);
+          }}
+          className="mt-3 w-full rounded-md border border-zinc-800 bg-[#09090B] px-4 py-2 font-mono text-[11px] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 transition"
+        >
+          Fill Default Account (sre@aegissre.io / aegis123)
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
             loginDemo();
             router.push("/dashboard");
           }}
-          className="mt-3 w-full rounded-md border border-zinc-800 bg-[#09090B] px-4 py-2 text-xs font-medium text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 transition"
+          className="mt-2 w-full rounded-md border border-zinc-800/60 bg-transparent px-4 py-2 text-xs font-medium text-zinc-500 hover:text-zinc-300 transition"
         >
           Explore Demo Workspace (No Backend)
         </button>

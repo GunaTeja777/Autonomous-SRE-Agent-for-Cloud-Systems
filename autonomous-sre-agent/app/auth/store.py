@@ -79,6 +79,25 @@ class SaaSStore:
                 );
                 """
             )
+            # Ensure a default test account exists for immediate login testing
+            existing = conn.execute(
+                "SELECT id FROM users WHERE email = ?", ("sre@aegissre.io",)
+            ).fetchone()
+            if not existing:
+                now = _now_iso()
+                org_id = "org-default01"
+                conn.execute(
+                    "INSERT OR IGNORE INTO organizations (id, name, plan, ingestion_key, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (org_id, "Acme Cloud Systems", "pro", f"ags_live_{secrets.token_hex(12)}", now),
+                )
+                conn.execute(
+                    "INSERT OR IGNORE INTO users (id, org_id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    ("usr-default01", org_id, "SRE Admin", "sre@aegissre.io", hash_password("aegis123"), "admin", now),
+                )
+                conn.execute(
+                    "INSERT OR IGNORE INTO safety_policies (org_id, auto_remediate, dry_run, risk_threshold, confidence_threshold, updated_at) VALUES (?, 0, 1, 'medium', 85, ?)",
+                    (org_id, now),
+                )
 
     def create_account(
         self,
