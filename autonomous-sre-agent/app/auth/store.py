@@ -6,7 +6,11 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any
 
+from dotenv import load_dotenv
+
 from app.auth.security import hash_password, verify_password
+
+load_dotenv()
 
 
 def _now_iso() -> str:
