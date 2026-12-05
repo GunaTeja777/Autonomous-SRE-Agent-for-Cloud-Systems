@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, loginDemo } = useAuth();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -93,29 +93,6 @@ export default function LoginPage() {
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </form>
-
-        <button
-          type="button"
-          onClick={() => {
-            setEmail("sre@aegissre.io");
-            setPassword("aegis123");
-            setError(null);
-          }}
-          className="mt-3 w-full rounded-md border border-zinc-800 bg-[#09090B] px-4 py-2 font-mono text-[11px] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 transition"
-        >
-          Fill Default Account (sre@aegissre.io / aegis123)
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            loginDemo();
-            router.push("/dashboard");
-          }}
-          className="mt-2 w-full rounded-md border border-zinc-800/60 bg-transparent px-4 py-2 text-xs font-medium text-zinc-500 hover:text-zinc-300 transition"
-        >
-          Explore Demo Workspace (No Backend)
-        </button>
 
         <p className="mt-6 text-center text-xs text-zinc-500">
           No workspace yet?{" "}
