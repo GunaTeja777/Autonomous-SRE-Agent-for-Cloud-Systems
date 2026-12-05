@@ -14,88 +14,129 @@ def _now_iso() -> str:
 
 
 class SaaSStore:
-    """SQLite-backed multi-tenant store for users, organizations, clusters, and safety policies."""
+    """Multi-tenant store for users, organizations, clusters, and safety policies.
 
-    def __init__(self, db_path: str | None = None):
+    Uses PostgreSQL when DATABASE_URL is set (Neon / Supabase / Render Postgres),
+    and falls back to local SQLite (SAAS_DB_PATH) when DATABASE_URL is unset.
+    """
+
+    def __init__(self, db_path: str | None = None, database_url: str | None = None):
+        self.database_url = (database_url or os.getenv("DATABASE_URL", "")).strip()
+        self._is_pg = self.database_url.startswith(("postgres://", "postgresql://"))
         self.db_path = db_path or os.getenv("SAAS_DB_PATH", "./data/saas.db")
-        os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
+
+        if not self._is_pg:
+            os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
+
         self._init_schema()
+
+    def _q(self, sql: str) -> str:
+        return sql.replace("?", "%s") if self._is_pg else sql
 
     @contextmanager
     def _conn(self):
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON;")
-        try:
-            yield conn
-            conn.commit()
-        finally:
-            conn.close()
+        if self._is_pg:
+            import psycopg
+            from psycopg.rows import dict_row
+
+            conn = psycopg.connect(self.database_url, row_factory=dict_row)
+            try:
+                yield conn
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.close()
+        else:
+            conn = sqlite3.connect(self.db_path)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys = ON;")
+            try:
+                yield conn
+                conn.commit()
+            finally:
+                conn.close()
 
     def _init_schema(self) -> None:
-        with self._conn() as conn:
-            conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS organizations (
-                    id TEXT PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    plan TEXT NOT NULL DEFAULT 'pro',
-                    ingestion_key TEXT NOT NULL UNIQUE,
-                    created_at TEXT NOT NULL
-                );
-
-                CREATE TABLE IF NOT EXISTS users (
-                    id TEXT PRIMARY KEY,
-                    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-                    name TEXT NOT NULL,
-                    email TEXT NOT NULL UNIQUE,
-                    password_hash TEXT NOT NULL,
-                    role TEXT NOT NULL DEFAULT 'admin',
-                    created_at TEXT NOT NULL
-                );
-
-                CREATE TABLE IF NOT EXISTS clusters (
-                    id TEXT PRIMARY KEY,
-                    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-                    name TEXT NOT NULL,
-                    provider TEXT NOT NULL,
-                    namespace TEXT NOT NULL DEFAULT 'default',
-                    status TEXT NOT NULL DEFAULT 'pending',
-                    nodes INTEGER NOT NULL DEFAULT 0,
-                    pods INTEGER NOT NULL DEFAULT 0,
-                    agent_token TEXT NOT NULL,
-                    last_heartbeat TEXT NOT NULL,
-                    agent_version TEXT NOT NULL DEFAULT 'v1.4.0',
-                    created_at TEXT NOT NULL
-                );
-
-                CREATE TABLE IF NOT EXISTS safety_policies (
-                    org_id TEXT PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
-                    auto_remediate INTEGER NOT NULL DEFAULT 0,
-                    dry_run INTEGER NOT NULL DEFAULT 1,
-                    risk_threshold TEXT NOT NULL DEFAULT 'medium',
-                    confidence_threshold INTEGER NOT NULL DEFAULT 85,
-                    updated_at TEXT NOT NULL
-                );
-                """
+        ddl_statements = [
+            """
+            CREATE TABLE IF NOT EXISTS organizations (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                plan TEXT NOT NULL DEFAULT 'pro',
+                ingestion_key TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL
             )
-            # Ensure a default test account exists for immediate login testing
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'admin',
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS clusters (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                namespace TEXT NOT NULL DEFAULT 'default',
+                status TEXT NOT NULL DEFAULT 'pending',
+                nodes INTEGER NOT NULL DEFAULT 0,
+                pods INTEGER NOT NULL DEFAULT 0,
+                agent_token TEXT NOT NULL,
+                last_heartbeat TEXT NOT NULL,
+                agent_version TEXT NOT NULL DEFAULT 'v1.4.0',
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS safety_policies (
+                org_id TEXT PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+                auto_remediate INTEGER NOT NULL DEFAULT 0,
+                dry_run INTEGER NOT NULL DEFAULT 1,
+                risk_threshold TEXT NOT NULL DEFAULT 'medium',
+                confidence_threshold INTEGER NOT NULL DEFAULT 85,
+                updated_at TEXT NOT NULL
+            )
+            """,
+        ]
+
+        with self._conn() as conn:
+            for stmt in ddl_statements:
+                conn.execute(stmt)
+
             existing = conn.execute(
-                "SELECT id FROM users WHERE email = ?", ("sre@aegissre.io",)
+                self._q("SELECT id FROM users WHERE email = ?"), ("sre@aegissre.io",)
             ).fetchone()
             if not existing:
                 now = _now_iso()
                 org_id = "org-default01"
                 conn.execute(
-                    "INSERT OR IGNORE INTO organizations (id, name, plan, ingestion_key, created_at) VALUES (?, ?, ?, ?, ?)",
+                    self._q(
+                        "INSERT INTO organizations (id, name, plan, ingestion_key, created_at) "
+                        "VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING"
+                    ),
                     (org_id, "Acme Cloud Systems", "pro", f"ags_live_{secrets.token_hex(12)}", now),
                 )
                 conn.execute(
-                    "INSERT OR IGNORE INTO users (id, org_id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    self._q(
+                        "INSERT INTO users (id, org_id, name, email, password_hash, role, created_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING"
+                    ),
                     ("usr-default01", org_id, "SRE Admin", "sre@aegissre.io", hash_password("aegis123"), "admin", now),
                 )
                 conn.execute(
-                    "INSERT OR IGNORE INTO safety_policies (org_id, auto_remediate, dry_run, risk_threshold, confidence_threshold, updated_at) VALUES (?, 0, 1, 'medium', 85, ?)",
+                    self._q(
+                        "INSERT INTO safety_policies (org_id, auto_remediate, dry_run, risk_threshold, confidence_threshold, updated_at) "
+                        "VALUES (?, 0, 1, 'medium', 85, ?) ON CONFLICT DO NOTHING"
+                    ),
                     (org_id, now),
                 )
 
@@ -116,29 +157,36 @@ class SaaSStore:
 
         with self._conn() as conn:
             existing = conn.execute(
-                "SELECT id FROM users WHERE email = ?", (normalized_email,)
+                self._q("SELECT id FROM users WHERE email = ?"), (normalized_email,)
             ).fetchone()
             if existing:
                 raise ValueError("An account with this email already exists.")
 
             conn.execute(
-                "INSERT INTO organizations (id, name, plan, ingestion_key, created_at) VALUES (?, ?, ?, ?, ?)",
+                self._q(
+                    "INSERT INTO organizations (id, name, plan, ingestion_key, created_at) VALUES (?, ?, ?, ?, ?)"
+                ),
                 (org_id, org_name.strip(), plan, ingestion_key, now),
             )
             conn.execute(
-                "INSERT INTO users (id, org_id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                self._q(
+                    "INSERT INTO users (id, org_id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+                ),
                 (user_id, org_id, name.strip(), normalized_email, pw_hash, "admin", now),
             )
             conn.execute(
-                "INSERT INTO safety_policies (org_id, auto_remediate, dry_run, risk_threshold, confidence_threshold, updated_at) VALUES (?, 0, 1, 'medium', 85, ?)",
+                self._q(
+                    "INSERT INTO safety_policies (org_id, auto_remediate, dry_run, risk_threshold, confidence_threshold, updated_at) VALUES (?, 0, 1, 'medium', 85, ?)"
+                ),
                 (org_id, now),
             )
-            # Seed a default local cluster entry for immediate onboarding visibility
             conn.execute(
-                """
-                INSERT INTO clusters (id, org_id, name, provider, namespace, status, nodes, pods, agent_token, last_heartbeat, agent_version, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
+                self._q(
+                    """
+                    INSERT INTO clusters (id, org_id, name, provider, namespace, status, nodes, pods, agent_token, last_heartbeat, agent_version, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """
+                ),
                 (
                     f"cls-{uuid.uuid4().hex[:8]}",
                     org_id,
@@ -161,13 +209,15 @@ class SaaSStore:
         normalized_email = email.strip().lower()
         with self._conn() as conn:
             row = conn.execute(
-                """
-                SELECT u.id, u.org_id, u.name, u.email, u.password_hash, u.role,
-                       o.name AS org_name, o.plan, o.ingestion_key
-                FROM users u
-                JOIN organizations o ON o.id = u.org_id
-                WHERE u.email = ?
-                """,
+                self._q(
+                    """
+                    SELECT u.id, u.org_id, u.name, u.email, u.password_hash, u.role,
+                           o.name AS org_name, o.plan, o.ingestion_key
+                    FROM users u
+                    JOIN organizations o ON o.id = u.org_id
+                    WHERE u.email = ?
+                    """
+                ),
                 (normalized_email,),
             ).fetchone()
         if not row or not verify_password(password, row["password_hash"]):
@@ -177,19 +227,21 @@ class SaaSStore:
     def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
         with self._conn() as conn:
             row = conn.execute(
-                """
-                SELECT u.id, u.org_id, u.name, u.email, u.role,
-                       o.name AS org_name, o.plan, o.ingestion_key
-                FROM users u
-                JOIN organizations o ON o.id = u.org_id
-                WHERE u.id = ?
-                """,
+                self._q(
+                    """
+                    SELECT u.id, u.org_id, u.name, u.email, u.role,
+                           o.name AS org_name, o.plan, o.ingestion_key
+                    FROM users u
+                    JOIN organizations o ON o.id = u.org_id
+                    WHERE u.id = ?
+                    """
+                ),
                 (user_id,),
             ).fetchone()
         return self._row_to_user(row) if row else None
 
     @staticmethod
-    def _row_to_user(row: sqlite3.Row) -> dict[str, Any]:
+    def _row_to_user(row: Any) -> dict[str, Any]:
         return {
             "id": row["id"],
             "orgId": row["org_id"],
@@ -203,13 +255,16 @@ class SaaSStore:
 
     def update_org_plan(self, org_id: str, plan: str) -> str:
         with self._conn() as conn:
-            conn.execute("UPDATE organizations SET plan = ? WHERE id = ?", (plan, org_id))
+            conn.execute(
+                self._q("UPDATE organizations SET plan = ? WHERE id = ?"),
+                (plan, org_id),
+            )
         return plan
 
     def list_clusters(self, org_id: str) -> list[dict[str, Any]]:
         with self._conn() as conn:
             rows = conn.execute(
-                "SELECT * FROM clusters WHERE org_id = ? ORDER BY created_at DESC",
+                self._q("SELECT * FROM clusters WHERE org_id = ? ORDER BY created_at DESC"),
                 (org_id,),
             ).fetchall()
         return [
@@ -236,10 +291,12 @@ class SaaSStore:
         now = _now_iso()
         with self._conn() as conn:
             conn.execute(
-                """
-                INSERT INTO clusters (id, org_id, name, provider, namespace, status, nodes, pods, agent_token, last_heartbeat, agent_version, created_at)
-                VALUES (?, ?, ?, ?, ?, 'pending', 0, 0, ?, 'awaiting daemon', 'v1.4.0', ?)
-                """,
+                self._q(
+                    """
+                    INSERT INTO clusters (id, org_id, name, provider, namespace, status, nodes, pods, agent_token, last_heartbeat, agent_version, created_at)
+                    VALUES (?, ?, ?, ?, ?, 'pending', 0, 0, ?, 'awaiting daemon', 'v1.4.0', ?)
+                    """
+                ),
                 (cluster_id, org_id, name.strip(), provider, namespace.strip() or "default", agent_token, now),
             )
         return {
@@ -258,7 +315,7 @@ class SaaSStore:
     def delete_cluster(self, org_id: str, cluster_id: str) -> bool:
         with self._conn() as conn:
             cur = conn.execute(
-                "DELETE FROM clusters WHERE id = ? AND org_id = ?",
+                self._q("DELETE FROM clusters WHERE id = ? AND org_id = ?"),
                 (cluster_id, org_id),
             )
             return cur.rowcount > 0
@@ -266,7 +323,7 @@ class SaaSStore:
     def get_policy(self, org_id: str) -> dict[str, Any]:
         with self._conn() as conn:
             row = conn.execute(
-                "SELECT * FROM safety_policies WHERE org_id = ?", (org_id,)
+                self._q("SELECT * FROM safety_policies WHERE org_id = ?"), (org_id,)
             ).fetchone()
         if not row:
             return {
@@ -293,16 +350,18 @@ class SaaSStore:
         now = _now_iso()
         with self._conn() as conn:
             conn.execute(
-                """
-                INSERT INTO safety_policies (org_id, auto_remediate, dry_run, risk_threshold, confidence_threshold, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(org_id) DO UPDATE SET
-                    auto_remediate = excluded.auto_remediate,
-                    dry_run = excluded.dry_run,
-                    risk_threshold = excluded.risk_threshold,
-                    confidence_threshold = excluded.confidence_threshold,
-                    updated_at = excluded.updated_at
-                """,
+                self._q(
+                    """
+                    INSERT INTO safety_policies (org_id, auto_remediate, dry_run, risk_threshold, confidence_threshold, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(org_id) DO UPDATE SET
+                        auto_remediate = excluded.auto_remediate,
+                        dry_run = excluded.dry_run,
+                        risk_threshold = excluded.risk_threshold,
+                        confidence_threshold = excluded.confidence_threshold,
+                        updated_at = excluded.updated_at
+                    """
+                ),
                 (
                     org_id,
                     int(auto_remediate),
