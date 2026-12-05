@@ -18,22 +18,25 @@ async def lifespan(app: FastAPI):
     setup_logging()
     logger.info("application_starting")
 
-    # Initialize the core SRE Orchestrator
-    orchestrator = IncidentOrchestrator()
-    app.state.orchestrator = orchestrator
-
-    # Background task for periodic scanning
     settings = get_settings()
     namespace = settings.k8s_namespace
-    
+    app.state.orchestrator = None
+
     async def periodic_scan():
+        # Initialize orchestrator in background so uvicorn binds $PORT immediately
+        try:
+            orchestrator = await asyncio.to_thread(IncidentOrchestrator)
+            app.state.orchestrator = orchestrator
+        except Exception as e:
+            logger.error("orchestrator_background_init_failed", error=str(e))
+            return
+
         logger.info("background_sre_scanner_started", namespace=namespace)
         while True:
             try:
                 await orchestrator.run_tick(namespace)
             except Exception as e:
                 logger.error("background_sre_scan_tick_failed", error=str(e))
-            # Scan every 30 seconds
             await asyncio.sleep(30)
 
     scan_task = asyncio.create_task(periodic_scan())
