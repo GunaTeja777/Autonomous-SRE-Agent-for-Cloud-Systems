@@ -1,3 +1,4 @@
+import json
 import os
 import secrets
 import sqlite3
@@ -108,6 +109,18 @@ class SaaSStore:
                 risk_threshold TEXT NOT NULL DEFAULT 'medium',
                 confidence_threshold INTEGER NOT NULL DEFAULT 85,
                 updated_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS incidents (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                namespace TEXT NOT NULL DEFAULT 'default',
+                pod TEXT NOT NULL,
+                status TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                detected_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL
             )
             """,
         ]
@@ -376,3 +389,58 @@ class SaaSStore:
                 ),
             )
         return self.get_policy(org_id)
+
+
+    def list_incidents(self, org_id: str) -> list[dict[str, Any]]:
+        with self._conn() as conn:
+            rows = conn.execute(
+                self._q("SELECT payload_json FROM incidents WHERE org_id = ? ORDER BY detected_at DESC"),
+                (org_id,),
+            ).fetchall()
+        return [json.loads(r["payload_json"]) for r in rows]
+
+    def get_incident(self, org_id: str, incident_id: str) -> dict[str, Any] | None:
+        with self._conn() as conn:
+            row = conn.execute(
+                self._q("SELECT payload_json FROM incidents WHERE id = ? AND org_id = ?"),
+                (incident_id, org_id),
+            ).fetchone()
+        return json.loads(row["payload_json"]) if row else None
+
+    def save_incident(self, org_id: str, incident: dict[str, Any]) -> dict[str, Any]:
+        inc_id = incident["incident_id"]
+        with self._conn() as conn:
+            conn.execute(
+                self._q(
+                    """
+                    INSERT INTO incidents (id, org_id, namespace, pod, status, severity, detected_at, payload_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        status = excluded.status,
+                        severity = excluded.severity,
+                        payload_json = excluded.payload_json
+                    """
+                ),
+                (
+                    inc_id,
+                    org_id,
+                    incident.get("namespace", "default"),
+                    incident.get("pod", "unknown"),
+                    incident.get("status", "investigating"),
+                    incident.get("severity", "medium"),
+                    incident.get("detected_at", _now_iso()),
+                    json.dumps(incident),
+                ),
+            )
+        return incident
+
+    def approve_incident(self, org_id: str, incident_id: str) -> dict[str, Any] | None:
+        inc = self.get_incident(org_id, incident_id)
+        if not inc or inc.get("status") != "needs_human":
+            return None
+        inc["status"] = "resolved"
+        inc["resolved_at"] = _now_iso()
+        if isinstance(inc.get("risk_assessment"), dict):
+            inc["risk_assessment"]["approved"] = True
+            inc["risk_assessment"]["recommendation"] = "proceed"
+        return self.save_incident(org_id, inc)

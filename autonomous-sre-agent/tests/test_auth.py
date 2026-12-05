@@ -9,6 +9,7 @@ from app.auth.store import SaaSStore
 def _make_client(tmp_path) -> TestClient:
     db_file = str(tmp_path / "test_saas.db")
     get_saas_store.cache_clear()
+    os.environ["DATABASE_URL"] = ""
     os.environ["SAAS_DB_PATH"] = db_file
     app = FastAPI()
     app.include_router(auth_router, prefix="/api")
@@ -88,3 +89,35 @@ def test_signup_login_me_and_org_isolation(tmp_path):
     assert pol_resp.status_code == 200
     assert pol_resp.json()["policy"]["auto_remediate"] is True
     assert pol_resp.json()["policy"]["confidence_threshold"] == 90
+
+
+    # 6. Org-scoped incidents isolation (Org A injects chaos, Org B sees 0 incidents)
+    chaos_a = client.post(
+        "/api/org/chaos/inject?scenario=memory_leak",
+        headers={"Authorization": f"Bearer {token_a}"},
+    )
+    assert chaos_a.status_code == 200
+    inc_id = chaos_a.json()["incident_id"]
+
+    org_a_list = client.get(
+        "/api/org/incidents", headers={"Authorization": f"Bearer {token_a}"}
+    )
+    assert len(org_a_list.json()) == 1
+    assert org_a_list.json()[0]["incident_id"] == inc_id
+
+    # Signup Org B
+    resp_b = client.post(
+        "/api/auth/signup",
+        json={
+            "name": "Bob",
+            "email": "bob@other.io",
+            "password": "secret-password",
+            "org_name": "Other Corp",
+        },
+    )
+    token_b = resp_b.json()["access_token"]
+
+    org_b_list = client.get(
+        "/api/org/incidents", headers={"Authorization": f"Bearer {token_b}"}
+    )
+    assert org_b_list.json() == []

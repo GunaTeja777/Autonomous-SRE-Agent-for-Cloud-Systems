@@ -172,13 +172,15 @@ export const INITIAL_CLUSTERS: ConnectedCluster[] = [
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<{ data: T; live: boolean }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  const token = getAuthToken();
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       ...init,
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(init?.headers || {}),
       },
     });
@@ -191,16 +193,18 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<{ data: T
 }
 
 export async function getIncidents(): Promise<{ data: Incident[]; live: boolean }> {
+  const path = getAuthToken() ? "/org/incidents" : "/incidents";
   try {
-    return await fetchJson<Incident[]>("/incidents");
+    return await fetchJson<Incident[]>(path);
   } catch {
     return { data: DEMO_INCIDENTS, live: false };
   }
 }
 
 export async function getDashboardSummary(): Promise<{ data: DashboardSummary; live: boolean }> {
+  const path = getAuthToken() ? "/org/dashboard" : "/dashboard";
   try {
-    return await fetchJson<DashboardSummary>("/dashboard");
+    return await fetchJson<DashboardSummary>(path);
   } catch {
     const total = DEMO_INCIDENTS.length;
     const resolved = DEMO_INCIDENTS.filter((i) => i.status === "resolved").length;
@@ -251,8 +255,11 @@ export async function triggerScan(namespace = "default"): Promise<{ ok: boolean;
 }
 
 export async function approveIncident(incidentId: string): Promise<{ ok: boolean; message: string; live: boolean }> {
+  const path = getAuthToken()
+    ? `/org/incidents/${incidentId}/approve`
+    : `/incidents/${incidentId}/approve`;
   try {
-    const { data } = await fetchJson<{ message: string }>(`/incidents/${incidentId}/approve`, {
+    const { data } = await fetchJson<{ message: string }>(path, {
       method: "POST",
     });
     return { ok: true, message: data.message, live: true };
@@ -266,8 +273,11 @@ export async function approveIncident(incidentId: string): Promise<{ ok: boolean
 }
 
 export async function injectChaos(scenario: "memory_leak" | "cpu_spike" | "crashloop"): Promise<{ ok: boolean; message: string; live: boolean }> {
+  const path = getAuthToken()
+    ? `/org/chaos/inject?scenario=${scenario}`
+    : `/chaos/inject?scenario=${scenario}`;
   try {
-    const { data } = await fetchJson<{ message?: string }>(`/chaos/inject?scenario=${scenario}`, {
+    const { data } = await fetchJson<{ message?: string }>(path, {
       method: "POST",
     });
     return { ok: true, message: data.message || `Injected ${scenario}`, live: true };
@@ -282,9 +292,16 @@ export async function injectChaos(scenario: "memory_leak" | "cpu_spike" | "crash
 
 export async function getIncidentReport(incidentId: string): Promise<{ markdown: string; live: boolean }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  const token = getAuthToken();
+  const path = token
+    ? `/org/incidents/${incidentId}/report`
+    : `/incidents/${incidentId}/report`;
   try {
-    const res = await fetch(`${API_BASE}/incidents/${incidentId}/report`, { signal: controller.signal });
+    const res = await fetch(`${API_BASE}${path}`, {
+      signal: controller.signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return { markdown: await res.text(), live: true };
   } catch {

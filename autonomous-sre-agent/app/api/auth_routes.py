@@ -150,3 +150,150 @@ def update_org_policy(
         confidence_threshold=body.confidence_threshold,
     )
     return {"policy": policy}
+
+
+import uuid
+from datetime import datetime, timezone
+from fastapi.responses import PlainTextResponse
+from app.reports.incident_report import IncidentReport
+
+
+@router.get("/org/incidents")
+def list_org_incidents(user: dict = Depends(_current_user)):
+    store = get_saas_store()
+    return store.list_incidents(user["orgId"])
+
+
+@router.get("/org/incidents/{incident_id}/report", response_class=PlainTextResponse)
+def get_org_incident_report(incident_id: str, user: dict = Depends(_current_user)):
+    store = get_saas_store()
+    inc = store.get_incident(user["orgId"], incident_id)
+    if not inc:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return IncidentReport(inc).generate_markdown()
+
+
+@router.post("/org/incidents/{incident_id}/approve")
+def approve_org_incident(incident_id: str, user: dict = Depends(_current_user)):
+    store = get_saas_store()
+    updated = store.approve_incident(user["orgId"], incident_id)
+    if not updated:
+        raise HTTPException(
+            status_code=400,
+            detail="Incident not found or not in needs_human status",
+        )
+    return {"message": "Remediation approved and resolved.", "incident": updated}
+
+
+@router.get("/org/dashboard")
+def get_org_dashboard(user: dict = Depends(_current_user)):
+    store = get_saas_store()
+    incidents = store.list_incidents(user["orgId"])
+    total = len(incidents)
+    resolved = sum(1 for i in incidents if i.get("status") == "resolved")
+    failed = sum(1 for i in incidents if i.get("status") == "failed")
+    needs_human = sum(1 for i in incidents if i.get("status") == "needs_human")
+    investigating = sum(
+        1
+        for i in incidents
+        if i.get("status")
+        in ["investigating", "rca_in_progress", "remediating", "verifying"]
+    )
+    categories: dict[str, int] = {}
+    for i in incidents:
+        cat = i.get("rca_result", {}).get("root_cause_category", "unknown")
+        categories[cat] = categories.get(cat, 0) + 1
+
+    clusters = store.list_clusters(user["orgId"])
+    total_pods = sum(int(c.get("pods", 0)) for c in clusters)
+
+    return {
+        "metrics": {
+            "total": total,
+            "resolved": resolved,
+            "failed": failed,
+            "investigating": investigating,
+            "needs_human": needs_human,
+            "resolution_rate": (resolved / total) if total > 0 else 0.0,
+        },
+        "root_cause_distribution": categories,
+        "cluster_count": len(clusters),
+        "pod_count": total_pods,
+    }
+
+
+@router.post("/org/chaos/inject")
+def inject_org_chaos(
+    scenario: Literal["memory_leak", "cpu_spike", "crashloop"] = "memory_leak",
+    user: dict = Depends(_current_user),
+):
+    store = get_saas_store()
+    scenarios = {
+        "memory_leak": {
+            "pod": f"payment-api-{uuid.uuid4().hex[:5]}",
+            "severity": "critical",
+            "category": "memory_leak",
+            "desc": "Unbounded heap allocation causing OOMKilled container restarts.",
+            "action": "scale_deployment",
+            "confidence": 0.95,
+        },
+        "cpu_spike": {
+            "pod": f"checkout-worker-{uuid.uuid4().hex[:5]}",
+            "severity": "high",
+            "category": "resource_exhaustion",
+            "desc": "Sustained CPU utilization at 95.5% triggering request throttling.",
+            "action": "scale_deployment",
+            "confidence": 0.91,
+        },
+        "crashloop": {
+            "pod": f"auth-gateway-{uuid.uuid4().hex[:5]}",
+            "severity": "critical",
+            "category": "crashloop",
+            "desc": "Container failing startup readiness probe (CrashLoopBackOff).",
+            "action": "restart_pod",
+            "confidence": 0.93,
+        },
+    }
+    spec = scenarios[scenario]
+    inc_id = f"inc-{uuid.uuid4().hex[:8]}"
+    incident = {
+        "incident_id": inc_id,
+        "namespace": "production",
+        "pod": spec["pod"],
+        "status": "needs_human",
+        "severity": spec["severity"],
+        "detected_at": datetime.now(timezone.utc).isoformat(),
+        "rca_result": {
+            "root_cause_category": spec["category"],
+            "root_cause_description": spec["desc"],
+            "confidence": spec["confidence"],
+            "agreement_level": "full",
+            "reasoning": f"Multi-agent consensus + Gemini 2.5 Flash diagnosed {spec['category']} on {spec['pod']}.",
+        },
+        "remediation_plan": {
+            "plan_id": f"plan-{uuid.uuid4().hex[:6]}",
+            "estimated_recovery_time_seconds": 30,
+            "steps": [
+                {
+                    "step": 1,
+                    "action": spec["action"],
+                    "target": spec["pod"],
+                    "description": f"Execute {spec['action']} on {spec['pod']}",
+                    "rollback_action": spec["action"],
+                }
+            ],
+        },
+        "risk_assessment": {
+            "approved": False,
+            "risk_level": "medium",
+            "concerns": ["Awaiting SRE manual confirmation."],
+            "recommendation": "human_review",
+        },
+    }
+    store.save_incident(user["orgId"], incident)
+    return {
+        "status": "injected",
+        "scenario": scenario,
+        "incident_id": inc_id,
+        "message": f"Created org-scoped incident {inc_id} ({scenario}) in {user['orgName']}.",
+    }
